@@ -52,12 +52,30 @@ ConfigTopicos topicos = {TOPICO_PUB, 2, TOPICO_SUB, 1};
 //! ====================================================== HARDWARE ======================================================
 const int PINO_BOOT = 0;
 const uint32_t TEMPO_BOTAO_ABRIR_PORTAL_MS = 3000; //? Quando o botao for apertado por 3s abre o portal
+#include <LiquidCrystal_I2C.h>
+#include <DHTesp.h>
+
+LiquidCrystal_I2C lcd (0x27, 20, 4);
+DHTesp dhtSensor;
+
+LiquidCrystal_I2C lcd (0x27, 20, 4);
+
+void aoConectarWiFi ();
+void aoDesconectarWiFi ();
+
+void aoConectarWiFi ();
+void aoDesconectarWiFi ();
 
 const int pinoBotaoTempUp = 4;
 const int pinoBotaoTempDown = 15;
 
-const int pinoBotaoPower = 15;
-const int pinLedInfra = 4;
+const int pinLedInfra = 7;
+const int pinSensorDHT; //! COLOCAR NUMERO DO PIN
+
+const int pinLedVermelho = 5;
+const int pinLedVerde = 6;
+bool estadoLedVerde = LOW;
+bool estadoLedVermelho = LOW;
 
 //! ====================================================== CONFIG OBJETO(S) AR ====================================================
 IRFujitsuAC ar(pinLedInfra);
@@ -85,6 +103,13 @@ void setup()
   preferences.begin("ar", false);
   bool estadoAnteriorAntesDeCair = preferences.getBool("power", false);
   Serial.printf("Estado salvo: %s\n", estadoAnteriorAntesDeCair ? "ligado" : "desligado");
+  pinMode(pinLedVermelho, OUTPUT);
+  pinMode(pinLedVerde, OUTPUT);
+
+  dhtSensor.setup(pinSensorDHT, DHTesp::DHT22);
+  
+  lcd.init();
+  lcd.backlight();
 }
 
 void loop()
@@ -96,6 +121,42 @@ void loop()
   if (botaoAumentar.pressionou())
     AumentarTemperatura();
     //TODO Função DiminuirTemperatura();
+  //todo Enquanto estiver conectando com o WiFi
+  const int intervaloParaPiscarLedVerde = 1000;
+  static unsigned long tempoInicialPiscarLedVerde = 0;
+  
+  if (millis() > tempoInicialPiscarLedVerde + intervaloParaPiscarLedVerde)
+  {
+    // if (NÃO CONECTADO)
+    //{
+      estadoLedVerde = !estadoLedVerde;
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("Conectando WiFi");
+    //}
+    //else if (CONECTADO)
+      // estadoLedVerde = LOW;
+
+    estadoLedVermelho = LOW;
+    digitalWrite(pinLedVermelho, estadoLedVermelho);    
+
+    digitalWrite(pinLedVerde, estadoLedVerde);
+    tempoInicialPiscarLedVerde = millis();
+  }
+  
+  static unsigned long tempoInicialLeituraSensor = 0;
+  const int tempoEntreLeituraSensor = 2000;
+
+  if (millis() > tempoInicialLeituraSensor + tempoEntreLeituraSensor)
+  {
+    TempAndHumidity dataTempUmid = dhtSensor.getTempAndHumidity();
+
+    if (dhtSensor.getStatus() != DHTesp::ERROR_NONE) {
+      Serial.printf("Erro na leitura: %s\n\r", dhtSensor.getStatusString());
+    } else {
+      Serial.printf("Temperatura: %.1f °C | Umidade: %.1f %%", dataTempUmid.temperature, dataTempUmid.humidity);
+    }
+  }
 }
 
 void LigarEDesligar()
@@ -124,4 +185,24 @@ void AumentarTemperatura()
 
   ultimaTemperaturaSalva = temperaturaAtualizada;
   preferences.putInt("ultimaTemperatura", temperaturaAtualizada);
+}
+void aoConectarWiFi ()
+{
+  estadoLedVerde = HIGH;
+  digitalWrite(pinLedVerde, estadoLedVerde);
+
+  lcd.clear();
+  lcd.setCursor(0,0);
+  lcd.print("WiFi Conectado");
+}
+
+void aoDesconectarWiFi ()
+{
+  estadoLedVermelho = HIGH;
+  digitalWrite(pinLedVermelho, estadoLedVermelho);
+  lcd.clear();
+  lcd.setCursor(0,0);
+  lcd.print("WiFi Desconectado");
+  lcd.setCursor(0,1);
+  lcd.print("Tentando reconectar");
 }
