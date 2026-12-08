@@ -3,6 +3,12 @@
 #include <ir_Fujitsu.h>
 #include <IRsend.h>
 #include <Botao.h>
+#include <LiquidCrystal_I2C.h>
+
+LiquidCrystal_I2C lcd (0x27, 20, 4);
+
+void aoConectarWiFi ();
+void aoDesconectarWiFi ();
 
 void aoConectarWiFi ();
 void aoDesconectarWiFi ();
@@ -30,6 +36,9 @@ void setup() {
 
   pinMode(pinLedVermelho, OUTPUT);
   pinMode(pinLedVerde, OUTPUT);
+  
+  lcd.init();
+  lcd.backlight();
 }
 
 void loop() 
@@ -44,12 +53,19 @@ void loop()
   {
     // if (NÃO CONECTADO)
       estadoLedVerde = !estadoLedVerde;
+    //{
+      estadoLedVerde = !estadoLedVerde;
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("Conectando WiFi");
+    //}
     //else if (CONECTADO)
       // estadoLedVerde = LOW;
 
     estadoLedVermelho = LOW;
     digitalWrite(pinLedVermelho, estadoLedVermelho);
     
+
     digitalWrite(pinLedVerde, estadoLedVerde);
     tempoInicialPiscarLedVerde = millis();
   }
@@ -66,10 +82,19 @@ void aoConectarWiFi ()
 {
   estadoLedVerde = HIGH;
   digitalWrite(pinLedVerde, estadoLedVerde);
+
+  lcd.clear();
+  lcd.setCursor(0,0);
+  lcd.print("WiFi Conectado");
 }
 
 void aoDesconectarWiFi ()
 {
   estadoLedVermelho = HIGH;
   digitalWrite(pinLedVermelho, estadoLedVermelho);
+  lcd.clear();
+  lcd.setCursor(0,0);
+  lcd.print("WiFi Desconectado");
+  lcd.setCursor(0,1);
+  lcd.print("Tentando reconectar");
 }
