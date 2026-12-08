@@ -4,8 +4,10 @@
 #include <IRsend.h>
 #include <Botao.h>
 #include <LiquidCrystal_I2C.h>
+#include <DHTesp.h>
 
 LiquidCrystal_I2C lcd (0x27, 20, 4);
+DHTesp dhtSensor;
 
 void aoConectarWiFi ();
 void aoDesconectarWiFi ();
@@ -15,6 +17,7 @@ const int pinoBotaoTempUp = 4;
 const int pinoBotaoTempDown = 15;
 
 const int pinLedInfra = 7;
+const int pinSensorDHT; //! COLOCAR NUMERO DO PIN
 
 const int pinLedVermelho = 5;
 const int pinLedVerde = 6;
@@ -36,6 +39,8 @@ void setup() {
 
   lcd.init();
   lcd.backlight();
+
+  dhtSensor.setup(pinSensorDHT, DHTesp::DHT22);
 }
 
 void loop() 
@@ -63,6 +68,20 @@ void loop()
 
     digitalWrite(pinLedVerde, estadoLedVerde);
     tempoInicialPiscarLedVerde = millis();
+  }
+
+  static unsigned long tempoInicialLeituraSensor = 0;
+  const int tempoEntreLeituraSensor = 2000;
+
+  if (millis() > tempoInicialLeituraSensor + tempoEntreLeituraSensor)
+  {
+    TempAndHumidity dataTempUmid = dhtSensor.getTempAndHumidity();
+
+    if (dhtSensor.getStatus() != DHTesp::ERROR_NONE) {
+      Serial.printf("Erro na leitura: %s\n\r", dhtSensor.getStatusString());
+    } else {
+      Serial.printf("Temperatura: %.1f °C | Umidade: %.1f %%", dataTempUmid.temperature, dataTempUmid.humidity);
+    }
   }
 }
 
