@@ -9,6 +9,11 @@
 LiquidCrystal_I2C lcd (0x27, 20, 4);
 DHTesp dhtSensor;
 
+LiquidCrystal_I2C lcd (0x27, 20, 4);
+
+void aoConectarWiFi ();
+void aoDesconectarWiFi ();
+
 void aoConectarWiFi ();
 void aoDesconectarWiFi ();
 
@@ -18,6 +23,11 @@ const int pinoBotaoTempDown = 15;
 
 const int pinLedInfra = 7;
 const int pinSensorDHT; //! COLOCAR NUMERO DO PIN
+
+const int pinLedVermelho = 5;
+const int pinLedVerde = 6;
+bool estadoLedVerde = LOW;
+bool estadoLedVermelho = LOW;
 
 const int pinLedVermelho = 5;
 const int pinLedVerde = 6;
@@ -37,10 +47,10 @@ void setup() {
   pinMode(pinLedVermelho, OUTPUT);
   pinMode(pinLedVerde, OUTPUT);
 
+  dhtSensor.setup(pinSensorDHT, DHTesp::DHT22);
+  
   lcd.init();
   lcd.backlight();
-
-  dhtSensor.setup(pinSensorDHT, DHTesp::DHT22);
 }
 
 void loop() 
@@ -64,12 +74,12 @@ void loop()
       // estadoLedVerde = LOW;
 
     estadoLedVermelho = LOW;
-    digitalWrite(pinLedVermelho, estadoLedVermelho);
+    digitalWrite(pinLedVermelho, estadoLedVermelho);    
 
     digitalWrite(pinLedVerde, estadoLedVerde);
     tempoInicialPiscarLedVerde = millis();
   }
-
+  
   static unsigned long tempoInicialLeituraSensor = 0;
   const int tempoEntreLeituraSensor = 2000;
 
