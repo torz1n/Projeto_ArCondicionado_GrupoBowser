@@ -15,6 +15,7 @@ void aoDesconectarWiFi();
 void LigarEDesligar();
 void AumentarTemperatura();
 void DiminuirTemperatura();
+void enviarTelemetria();
 
 //! ======================================================= PORTAL =======================================================
 #define NOME_PORTAL "Portal_Bowser"        //? Nome da rede para configurar o WiFi
@@ -36,6 +37,7 @@ const uint32_t INTERVALO_ENVIO_MS = 5000LU;
 #define FUSO_HORARIO "<-03>3"
 #define SERVIDOR_NTP_1 "pool.ntp.org"
 #define SERVIDOR_NTP_2 "time.google.com"
+time_t tempoAgora_posix();
 const time_t TS_MINIMO = 1767225600LL; //? 1.767.225.600 -> 01/01/2026 00:00
 
 //! ================================================ TOPICO GLOBAIS ======================================================
@@ -64,7 +66,7 @@ const int pinoBotaoTempUp = 16;
 const int pinoBotaoTempDown = 17;
 
 const int pinLedInfra = 4;
-const int pinSensorDHT = 13; //! COLOCAR NUMERO DO PIN
+const int pinSensorDHT = 13; 
 
 const int pinLedVermelho = 5;
 const int pinLedVerde = 6;
@@ -87,6 +89,10 @@ LiquidCrystal_I2C lcd (0x27, 20, 4);
 
 //! ======================================================= CONFIG OBJETO DHT22 =================================================
 DHTesp dhtSensor;
+
+//! ======================================================= VARIAVEIS GLOBAIS PRO JSON ============================================
+int temperaturaPraSerEnviada = 20;
+bool estadoLigadoDesligado = false;
 
 int ultimaTemperaturaSalva = preferences.getInt("ultimaTemperatura", 23);
 
@@ -226,4 +232,19 @@ void aoDesconectarWiFi ()
   lcd.print("WiFi Desconectado");
   lcd.setCursor(0,1);
   lcd.print("Tentando reconectar");
+}
+
+void enviarTelemetria()
+{
+  JsonDocument doc;
+  doc ["dispositivo"] = CLIENT_ID;
+  doc ["temperatura"] = temperaturaPraSerEnviada;
+  doc ["ligado"] = estadoLigadoDesligado;
+  doc ["timestamp"] = (uint32_t)tempoAgora_posix();
+
+  String documentoJson;
+  serializeJson(doc, documentoJson);
+
+  //TODO Publicar após conectividade ser adicionada
+  Serial.printf("Telemetria: %s\n\r", documentoJson);
 }
