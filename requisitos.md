@@ -14,7 +14,7 @@
  ### Equipe Tecnica Senai: 
   Se beneficia ao evitar gasto de energia ao esquecer o ar-condicionado ligado.
 
-## 3. Requisitos Funcionais (RF)
+## 3. Requisitos Funcionais (RF) 
 
  ### (RF01) 
   Deve ter 3 botoes, Ligar/Desligar ar condicionado, aumentar/diminuir temperatura e aumentar/diminuir timer.
@@ -134,4 +134,95 @@ flowchart TD
     class D,L,M,N,O,S decisao;
     class B,C,E,F,G,H,I,J,K,P,Q,R,T,U,V,W processo;
     class A,X terminal;
-## 8. Rastreabilidade
+
+## 8. Rastreabilidade 
+
+### (RF01) Deve ter 3 botoes
+ #### Funcao: Ligar/Desligar ar condicionado
+  if (botaoPower.pressionou())
+    LigarEDesligar();
+
+ #### Funcao: aumentar/diminuir temperatura
+  if (botaoAumentar.pressionou())
+    AumentarTemperatura();
+  if (botaoDiminuir.pressionou())
+    DiminuirTemperatura();
+
+ #### Funcao: aumentar/diminuir timer
+ !!!!!!!!!! codigo pendente !!!!!!!!!!
+
+### (RF02) Acender um LED verde
+ #### Funcao: Quando o ar condicionado ligar
+    const unsigned long intervaloParaPiscarLedVerde = 1000;
+  static unsigned long tempoInicialPiscarLedVerde = 0;
+
+  if (!wifiConectado && millis() - tempoInicialPiscarLedVerde >= intervaloParaPiscarLedVerde)
+  {
+    estadoLedVerde = !estadoLedVerde;
+    digitalWrite(pinLedVerde, estadoLedVerde);
+    tempoInicialPiscarLedVerde = millis();
+  }
+
+ #### Funcao: Quando conectar no WiFi
+void aoConectarWiFi()
+{
+  wifiConectado = true;
+
+  estadoLedVerde = HIGH;
+  estadoLedVermelho = LOW;
+  digitalWrite(pinLedVerde, estadoLedVerde);
+  digitalWrite(pinLedVermelho, estadoLedVermelho);
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("WiFi Conectado");
+}
+
+### (RF03) Deve mostrar no LCD
+ #### Funcao: A temperatura externa
+  !!!!!!!!!! codigo pendente !!!!!!!!!!
+
+ #### Funcao: A temperatura da sala
+  if (dhtSensor.getStatus() != DHTesp::ERROR_NONE) {
+      Serial.printf("Erro na leitura: %s\n\r", dhtSensor.getStatusString());
+    } else {
+      Serial.printf("Temperatura: %.1f °C | Umidade: %.1f %%", dataTempUmid.temperature, dataTempUmid.humidity);
+    }
+
+ #### Funcao: A temperatura do ar condicionado
+  !!!!!!!!!! codigo pendente !!!!!!!!!!
+
+### (RF04) Deve acender um LED vermelho
+ #### Funcao: Quando o ar condicionado desligar
+  !!!!!!!!!! codigo pendente !!!!!!!!!!
+ 
+ #### Funcao: Quando desconectar do WiFi
+  estadoLedVerde = !estadoLedVerde;
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("Conectando WiFi");
+
+### (RF05) Deve ter um sensor
+ #### Funcao: Para verificar a temperatura da sala
+  if (millis() > tempoInicialLeituraSensor + tempoEntreLeituraSensor)
+  {
+    TempAndHumidity dataTempUmid = dhtSensor.getTempAndHumidity();
+
+    if (dhtSensor.getStatus() != DHTesp::ERROR_NONE) {
+      Serial.printf("Erro na leitura: %s\n\r", dhtSensor.getStatusString());
+    } else {
+      Serial.printf("Temperatura: %.1f °C | Umidade: %.1f %%", dataTempUmid.temperature, dataTempUmid.humidity);
+    }
+  }
+
+### (RF06) Deve ter um LED infravermelho
+ #### Funcao: para comunicação com o ar condicionado
+  !!!!!!!!!! codigo pendente !!!!!!!!!!
+
+### (RF07) Deve desligar o ar condicionado
+ #### Funcao: após passar um certo tempo desde que está ligado
+  !!!!!!!!!! codigo pendente !!!!!!!!!!
+  
+### (RF08) Deve ter um timer configurável.
+  !!!!!!!!!! codigo pendente !!!!!!!!!!
+ 
