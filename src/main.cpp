@@ -25,6 +25,7 @@ void tratarJsonComando(const String &mensagem);
 //! ======================================================= PORTAL =======================================================
 #define NOME_PORTAL "Portal_Bowser"        //? Nome da rede para configurar o WiFi
 #define SENHA_PORTAL nullptr               //? Ponteiro vazio -> Sem senha
+ConfigWiFi minhaRede = ConfigWiFi{ "SENAI EDUCACIONAL", { "info@134" } }; //? configuração do wifi pra uso do beginAWS
 const uint8_t QNT_FALHAS_ABRIR_PORTAL = 3; //? Quantidade de tentativas de conexao para abrir o portal automaticamente
 const uint32_t TEMPO_PORTAL_SEG = 120;     //? Quantidade de tempo que o portal fica aberto
 
@@ -41,7 +42,7 @@ const uint32_t INTERVALO_ENVIO_MS = 5000LU;
 //! ===================================================== ID DESTE AR ======================================================
 //? Identificacao deste ar (chave do DynamoDB). Nao e usado para filtrar comandos recebidos.
 //? Util quando este ESP32 publicar telemetria/resposta com o proprio id.
-#define ID_AR "ar01"
+#define ID_AR "esp_ar_condicionado"
 
 //! ================================================= RELOGIOS ===========================================================
 #define FUSO_HORARIO "<-03>3"
@@ -335,42 +336,26 @@ void tratarJsonComando(const String &mensagem)
   JsonDocument doc; //? ArduinoJson v7. Na v6 troque por StaticJsonDocument<256> doc;
   DeserializationError erro = deserializeJson(doc, mensagem);
 
-  JsonDocument resp; //? JSON de confirmacao enviado de volta
-  resp["id_arCondicionado"] = ID_AR;
-
-  //? JSON invalido: tambem avisa o emissor, senao ele ficaria sem saber
   if (erro)
   {
     Serial.printf("Erro ao interpretar o JSON: %s\n\r", erro.c_str());
-    resp["status"] = "erro";
-    resp["motivo"] = "json_invalido";
-
-    String saida;
-    serializeJson(resp, saida);
-    Serial.printf("Resposta (handshake): %s\n\r", saida.c_str());
-    //! AJUSTAR: publicar "saida" no topico /resposta (TOPICO_PUB[1]) com o seu metodo da biblioteca
-    // conectividade.publicar(...);
-    return;
+    return; //? nada foi executado, entao nao ha o que confirmar/registrar
   }
 
-  //? id_arCondicionado e so identificacao (chave de particao/classificacao do DynamoDB).
-  //? NAO filtra o comando: quem decide o destino e o topico MQTT. Aqui so registramos no Serial.
+  //? id_arCondicionado do comando e so identificacao: NAO filtra, so registra no Serial
   const char *id = doc["id_arCondicionado"] | "";
   Serial.printf("Comando recebido (id_arCondicionado: '%s')\n\r", id);
 
-  int pedidos = 0;    //? quantos comandos vieram no JSON
-  int executados = 0; //? quantos realmente geraram IR
+  int executados = 0; //? quantos comandos realmente geraram IR
 
   //? Power. Campo ausente = nenhuma acao. "ligado" tem prioridade sobre "alternar"
   if (doc["ligado"].is<bool>())
   {
-    pedidos++;
     if (DefinirPower(doc["ligado"].as<bool>()))
       executados++;
   }
   else if (doc["alternar"] | false)
   {
-    pedidos++;
     if (LigarEDesligar())
       executados++;
   }
@@ -378,42 +363,34 @@ void tratarJsonComando(const String &mensagem)
   //? Temperatura (ignora se o ar estiver desligado ou no limite)
   if (doc["aumentar"] | false)
   {
-    pedidos++;
     if (AumentarTemperatura())
       executados++;
   }
 
   if (doc["diminuir"] | false)
   {
-    pedidos++;
     if (DiminuirTemperatura())
       executados++;
   }
 
-  //? Monta a confirmacao
-  const char *status;
-  if (pedidos == 0)
-    status = "sem_comando";
-  else if (executados == pedidos)
-    status = "ok";
-  else if (executados == 0)
-    status = "ignorado";
-  else
-    status = "parcial";
+  //? So confirma/registra quando algo realmente aconteceu no ar
+  if (executados == 0)
+  {
+    Serial.println("Nenhum comando executado: sem confirmacao");
+    return;
+  }
 
-  resp["status"] = status;
-  resp["comandos_pedidos"] = pedidos;
-  resp["comandos_executados"] = executados;
-  resp["ligado"] = estadoPower;                          //? estado depois do comando
-  resp["temperatura_configurada"] = ultimaTemperaturaSalva; //? setpoint depois do comando
-
-  time_t agora = tempoAgora_posix();
-  if (agora > 0) //? so inclui se o NTP ja sincronizou
-    resp["timestamp"] = (uint32_t)agora;
+  //? JSON de confirmacao = o item que vai para o DynamoDB.
+  //? O ts NAO vai aqui: a regra do IoT Core adiciona com timestamp() (hora da AWS, em ms),
+  //? entao o ESP2 nao depende do NTP para registrar.
+  JsonDocument resp;
+  resp["id_arCondicionado"] = ID_AR;
+  resp["temperatura"] = ultimaTemperaturaSalva; //? numero
+  resp["ligado"] = estadoPower;
 
   String saida;
   serializeJson(resp, saida);
   Serial.printf("Resposta (handshake): %s\n\r", saida.c_str());
   //! AJUSTAR: publicar "saida" no topico /resposta (TOPICO_PUB[1]) com o seu metodo da biblioteca
-  // conectividade.publicar(...);
+  conectividade.publicar(TOPICO_PUB[1], saida);
 }
