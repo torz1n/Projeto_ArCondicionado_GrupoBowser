@@ -1,51 +1,145 @@
-# Controle de Ar Condicionado e temperatura ambiente
+## Como o sistema funciona
 
-Projeto desenvolvido na disciplina de Desenvolvimento de Sistemas(1º semestre) do SENAI Paulo Antonio Skaf - São Caetano do Sul. O ESP32 se conecta ao WiFi e a um broker MQTT, gerenciado pelo sistema de IoT Core AWS, para receber comandos que controlam o Ar condicionado e enviam as temperaturas, tudo isto definido a distancia e mostrado em um display LCD 20x4.
+```
+[Botões] ──► ESP32 ──(MQTT/TLS 8883)──► AWS IoT Core ──► (regras / backend)
+                ▲                              │
+                └──────── telemetria ◄─────────┘
+```
+
+1. O ESP32 conecta ao Wi-Fi (credenciais salvas ou portal de configuração).
+2. Com a internet disponível, sincroniza o horário via NTP.
+3. Abre uma conexão segura com o broker MQTT do **AWS IoT Core**, usando certificados X.509.
+4. Ao apertar um botão, publica um comando JSON no tópico de comando.
+5. O estado do ar condicionado chega pelo tópico de telemetria e é mostrado no LCD.
 
 ---
 
-## Sobre o projeto
+## Configuração de rede
 
-A principal função do sistema é se conectar a um broker a fim de enviar e receber comandos para ligar/desligar o Ar condicionado e alterar sua temperatura. Além disso, estas mesmas informações são visualizadas em um painel lcd que mostra tanto o status do ar condicionado, a temperatura definida, a temperatura da região e a temperatura ambiente, estas ultimas servem como forma de comparação para o conforto ambiente e adequação do sistema.
+### Portal de configuração do Wi-Fi
 
----
+Se o ESP32 não conseguir conectar, ele abre um portal para cadastrar a rede.
 
-## Componentes utilizados 
-
-| Componente | Detalhe |
+| Parâmetro | Valor |
 |---|---|
-| Placa | ESP32 (LED RGB onboard no pino 48) |
-| Display | LCD 20x4 com módulo I2C (endereço `0x27`) |
-| Botão | Ligado no pino `15`, `16` e `17` |
-| Rede | Wi-Fi com acesso à internet |
-| Sensor | DHT22(coleta a temperatura do ambiente)
-| Led IR | Ligado no pino `4` |
-| Led | Ligado no pino `5` e `6` |
+| Nome da rede (SSID) | `Portal_Bowser` |
+| Senha | nenhuma |
+| Falhas até abrir o portal automaticamente | 3 |
+| Tempo que o portal fica aberto | 120 s |
+| Abertura manual | segurar o botão BOOT (pino 0) por 3 s |
+
+### Horário (NTP)
+
+| Parâmetro | Valor |
+|---|---|
+| Fuso | `<-03>3` (Brasília) |
+| Servidores | `pool.ntp.org` e `time.google.com` |
+| Timestamp mínimo válido | `1767225600` (01/01/2026). Valores menores são tratados como "horário ainda não sincronizado" |
 
 ---
 
-## Bibliotecas 
+## Comunicação MQTT (AWS IoT Core)
 
-- `Arduino.h` – núcleo do framework Arduino (tipos, funções básicas e controle de pinos)
+| Parâmetro | Valor |
+|---|---|
+| Porta | 8883 (MQTT sobre TLS) |
+| Client ID | `esp32-01bowser` |
+| Tópico base | `senai134/bowser` |
+| Identificação do ar (chave no DynamoDB) | `ar01` |
+| Intervalo de envio | 5000 ms |
 
-- `ArduinoJson` – leitura e criação de JSON
+### Tópicos
 
-- `LiquidCrystal_I2C` – controle do LCD via I2C
+| Tópico | Direção | Uso |
+|---|---|---|
+| `senai134/bowser/comando` | ESP32 → broker | Comandos dos botões (ligar/desligar, aumentar, diminuir) |
+| `senai134/bowser/resposta` | ESP32 → broker | Confirmação de comando |
+| `senai134/bowser/telemetria` | broker → ESP32 | Dados recebidos pelo dispositivo |
+| `senai134/bowser/status` | ESP32 → broker | Status de conexão do dispositivo |
 
-- `DHTesp` – leitura dos sensores de temperatura e umidade da linha DHT no ESP32
+### Formato das mensagens
 
-- `ConectividadeESP32` – biblioteca personalizada para gerenciamento de conectividade do ESP32 (Wi-Fi / rede)
+Comandos publicados em `/comando`:
 
-- `IRremoteESP8266` – base para envio e recepção de sinais infravermelhos no ESP8266/ESP32
+```json
+{ "alternar": true }   // botão Power
+{ "aumentar": true }   // botão Temp +
+{ "diminuir": true }   // botão Temp -
+```
 
-- `ir_Fujitsu` – protocolo infravermelho específico para aparelhos de ar-condicionado Fujitsu
+### Certificados
 
-- `IRsend` – módulo responsável pela transmissão de comandos infravermelhos
+Os certificados ficam no sistema de arquivos do ESP32, na pasta `/certs`:
 
-- `Botao` – biblioteca para leitura do botão (iniciar(), atualizar(), pressionou())
+| Arquivo | Função |
+|---|---|
+| `AmazonRootCA1.pem` | Certificado raiz da Amazon (CA) |
+| `certificate.pem.crt` | Certificado do dispositivo |
+| `private.pem.key` | Chave privada do dispositivo |
 
-- `Preferences` – armazenamento persistente de dados na memória não volátil (NVS) do ESP32
+> ⚠️ **Nunca suba `private.pem.key` ou `certificate.pem.crt` para o GitHub.** Adicione a pasta de certificados ao `.gitignore`. Se a chave já foi publicada, desative o certificado no IoT Core e gere outro.
 
 ---
 
+## Controles físicos
 
+| Botão | Pino | Ação | Mensagem enviada |
+|---|---|---|---|
+| Power | 15 | Liga/desliga o ar | `{"alternar": true}` |
+| Temp + | 16 | Aumenta a temperatura | `{"aumentar": true}` |
+| Temp − | 17 | Diminui a temperatura | `{"diminuir": true}` |
+| BOOT | 0 | Segurar 3 s abre o portal Wi-Fi | — |
+
+A leitura é feita pela biblioteca `Botao`, com os métodos `iniciar()`, `atualizar()` e `pressionou()`.
+
+---
+
+## Estrutura do código
+
+| Função | O que faz |
+|---|---|
+| `setup()` | Inicia a serial, os botões e a conexão |
+| `loop()` | Atualiza a conectividade e verifica os botões |
+| `iniciarConexao()` | Configura portal, callbacks, tópico de status e inicia a conexão com a AWS |
+| `aoConectarWiFi()` / `aoDesconectarWiFi()` | Atualizam `wifiConectado` e iniciam o NTP |
+| `aoConectarMQTT()` / `aoDesconectarMQTT()` | Registram na serial o estado do broker |
+| `aoReceberMensagemMQTT()` | Recebe as mensagens do broker e encaminha para o tratamento |
+| `LigarEDesligar()` | Publica `{"alternar": true}` |
+| `AumentarTemperatura()` | Publica `{"aumentar": true}` |
+| `DiminuirTemperatura()` | Publica `{"diminuir": true}` |
+| `tempoAgora_posix()` | Retorna o timestamp atual, ou 0 se o NTP ainda não sincronizou |
+
+Se o broker cair, as mensagens ficam em fila e são enviadas quando a conexão voltar.
+
+---
+
+## Como usar
+
+1. Instale as bibliotecas listadas acima na Arduino IDE ou no PlatformIO.
+2. Crie a *Thing* no AWS IoT Core e baixe os três certificados.
+3. Grave os certificados na pasta `/certs` do ESP32.
+4. Ajuste `BROKER`, `CLIENT_ID` e `BASE_TOPICO` no código.
+5. Grave o firmware e abra o Monitor Serial a 115200 baud.
+6. Conecte-se à rede `Portal_Bowser` e cadastre o Wi-Fi.
+7. Aperte os botões e acompanhe as mensagens no *MQTT test client* do IoT Core.
+
+---
+
+## Status do desenvolvimento
+
+- [x] Conexão Wi-Fi com portal de configuração
+- [x] Conexão segura com o AWS IoT Core
+- [x] Sincronização de horário (NTP)
+- [x] Leitura dos 3 botões e publicação dos comandos
+- [x] Tratamento dos comandos recebidos
+- [x] Leitura do DHT22 e envio da temperatura ambiente
+- [x] Exibição das informações no LCD 20x4
+- [x] Envio dos sinais IR para o ar-condicionado Fujitsu
+- [x] Persistência do último estado com `Preferences`
+- [x] Controle dos LEDs (pinos 5 e 6) e do LED RGB
+
+---
+
+## Autores
+
+Projeto desenvolvido por Bruno Peregrino, Eduardo A. Parvo, Heitor Luque, Matheus Madeira e Thiago Carrascosa  — SENAI Paulo Antonio Skaf, São Caetano do Sul.
