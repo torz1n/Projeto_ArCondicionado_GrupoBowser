@@ -202,7 +202,7 @@ bool DefinirPower(bool novoEstado)
 
   estadoPower = novoEstado; //? 1º: atualiza. A partir daqui, estadoPower e o estado NOVO
 
-  ar.setTemp(ultimaTemperaturaSalva); //? 2º: temperatura ANTES do on/off (setTemp mexe no comando interno)
+  ar.setTemp(ultimaTemperaturaSalva); //? 2º: temperatura ANTES do on/off (setTemp mexe no comando interno) 
   estadoPower ? ar.on() : ar.off();   //? 3º: comando do estado novo
   ar.send();                          //? 4º: envia o IR
 

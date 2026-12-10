@@ -217,7 +217,24 @@ void aoConectarWiFi()
 
 ### (RF06) Deve ter um LED infravermelho
  #### Funcao: para comunicação com o ar condicionado
-  !!!!!!!!!! codigo pendente !!!!!!!!!!
+  bool DefinirPower(bool novoEstado)
+{
+  if (novoEstado == estadoPower)
+  {
+    Serial.printf("Ar ja esta %s: nada a enviar\n", estadoPower ? "ligado" : "desligado");
+    return false;
+  }
+
+  estadoPower = novoEstado; //? 1º: atualiza. A partir daqui, estadoPower e o estado NOVO
+
+  ar.setTemp(ultimaTemperaturaSalva); //? 2º: temperatura ANTES do on/off (setTemp mexe no comando interno)
+  estadoPower ? ar.on() : ar.off();   //? 3º: comando do estado novo
+  ar.send();                          //? 4º: envia o IR
+
+  preferences.putBool("power", estadoPower); //? 5º: salva uma vez so, o estado novo
+  Serial.println(estadoPower ? "Enviado: LIGAR" : "Enviado: DESLIGAR");
+  return true;
+}
 
 ### (RF07) Deve desligar o ar condicionado
  #### Funcao: após passar um certo tempo desde que está ligado
