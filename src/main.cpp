@@ -29,11 +29,11 @@ void limparLinha(int linha);
 void atualizarLinhaTemperaturas();
 
 //! ======================================================= PORTAL =======================================================
-#define NOME_PORTAL "Portal_Bowser"                                   //? Nome da rede para configurar o WiFi
-#define SENHA_PORTAL nullptr                                          //? Ponteiro vazio -> Sem senha
-ConfigWiFi minhaRede = ConfigWiFi{"SENAI EDUCACIONAL", {"info@134"}}; //? configuração do wifi pra uso do beginAWS
-const uint8_t QNT_FALHAS_ABRIR_PORTAL = 3;                            //? Quantidade de tentativas de conexao para abrir o portal automaticamente
-const uint32_t TEMPO_PORTAL_SEG = 120;                                //? Quantidade de tempo que o portal fica aberto
+#define NOME_PORTAL "Portal_Bowser"                                   
+#define SENHA_PORTAL nullptr                                          
+ConfigWiFi minhaRede = ConfigWiFi{"SENAI EDUCACIONAL", {"info@134"}}; 
+const uint8_t QNT_FALHAS_ABRIR_PORTAL = 3;                            
+const uint32_t TEMPO_PORTAL_SEG = 120;                                
 
 //! ===================================================== BROKER MQTT =====================================================
 #define BROKER "a2iryx2sibomfx-ats.iot.us-east-1.amazonaws.com" // DOMAIN
@@ -46,8 +46,6 @@ const uint32_t TEMPO_PORTAL_SEG = 120;                                //? Quanti
 const uint32_t INTERVALO_ENVIO_MS = 5000LU;
 
 //! ===================================================== ID DESTE AR ======================================================
-//? Identificacao deste ar (chave do DynamoDB). Nao e usado para filtrar comandos recebidos.
-//? Util quando este ESP32 publicar telemetria/resposta com o proprio id.
 #define ID_AR "esp_ar_condicionado"
 
 //! ================================================= RELOGIOS ===========================================================
@@ -81,14 +79,13 @@ const int pinoBotaoTempDown = 17;
 const int pinLedInfra = 4;
 const int pinSensorDHT = 13;
 
-//! CONFIRMAR: em ESP32 classico os GPIO 6 a 11 sao da flash e nao podem ser usados.
 const int pinLedVermelho = 5;
-const int pinLedVerde = 6;
+const int pinLedVerde = 18;
 
 //! ====================================================== ESTADO GLOBAL ==================================================
 bool estadoLedVerde = LOW;
 bool estadoLedVermelho = LOW;
-bool wifiConectado = false; //? true enquanto o WiFi esta conectado (atualizado pelos callbacks)
+bool wifiConectado = false; 
 
 bool estadoPower = false;        //? true = ar ligado, false = ar desligado
 int ultimaTemperaturaSalva = 23; //? so o valor padrao; o valor real e lido da flash no setup()
@@ -119,7 +116,7 @@ const String enderecoAPI = "https://wttr.in/Sao+Caetano+do+Sul?m&lang=pt&format=
 
 void setup()
 {
-  Serial.begin(115200); //? primeiro de tudo, para ver as mensagens dos proximos passos
+  Serial.begin(115200); 
 
   //? Abre a memoria ANTES de ler qualquer valor dela
   preferences.begin("ar", false);
@@ -128,7 +125,7 @@ void setup()
   ultimaTemperaturaSalva = constrain(ultimaTemperaturaSalva, kFujitsuAcMinTemp, kFujitsuAcMaxTemp);
   Serial.printf("Estado salvo: %s | Temperatura salva: %d\n", estadoPower ? "ligado" : "desligado", ultimaTemperaturaSalva);
 
-  //? Hardware basico pronto ANTES da conexao (os callbacks do WiFi usam LED e LCD)
+
   pinMode(pinLedVermelho, OUTPUT);
   pinMode(pinLedVerde, OUTPUT);
   lcd.init();
@@ -222,12 +219,12 @@ void loop()
 
 void atualizarLinhaTemperaturas()
 {
-  limparLinha(2);      // apaga o que estava escrito na linha 2
-  lcd.setCursor(0, 2); // vai para o começo da linha 2
+  limparLinha(2);      
+  lcd.setCursor(0, 2); 
   lcd.print("Ar:");
-  lcd.print(ultimaTemperaturaSalva); // temperatura do ar, ex: 23
+  lcd.print(ultimaTemperaturaSalva); 
   lcd.print("C Sala:");
-  lcd.print(temperaturaSala, 1); // temperatura do sensor, com 1 casa decimal, ex: 25.3
+  lcd.print(temperaturaSala, 1); 
   lcd.print("C");
 }
 
@@ -241,7 +238,7 @@ bool atualizarClimaExterno() //? função booleana que verifica se a mensagem fo
 {
   String resposta = requestClimaAPI("%t");
   if (resposta.isEmpty())
-    return false; //? falhou: mantem o ultimo valor e NAO inventa 0
+    return false; 
 
   temperaturaExterna = resposta.toInt();
   temperaturaExternaValida = true;
@@ -271,8 +268,6 @@ bool LigarEDesligar()
   return DefinirPower(!estadoPower); //? alternar = pedir o estado oposto ao atual
 }
 
-//? Funcao unica que liga/desliga de verdade. Botao local, "alternar" e "ligado" do JSON passam por aqui
-//? Retorna true se enviou o IR, false se nao havia nada a fazer
 bool DefinirPower(bool novoEstado)
 {
   if (novoEstado == estadoPower)
@@ -281,11 +276,11 @@ bool DefinirPower(bool novoEstado)
     return false;
   }
 
-  estadoPower = novoEstado; //? 1º: atualiza. A partir daqui, estadoPower é o estado NOVO
+  estadoPower = novoEstado; 
 
-  ar.setTemp(ultimaTemperaturaSalva); //? 2º: temperatura ANTES do on/off (setTemp mexe no comando interno)
-  estadoPower ? ar.on() : ar.off();   //? 3º: comando do estado novo
-  ar.send();                          //? 4º: envia o IR
+  ar.setTemp(ultimaTemperaturaSalva); 
+  estadoPower ? ar.on() : ar.off();   
+  ar.send();                          
 
   preferences.putBool("power", estadoPower); //? 5º: salva uma vez so, o estado novo
   Serial.println(estadoPower ? "Enviado: LIGAR" : "Enviado: DESLIGAR");
@@ -343,7 +338,7 @@ void aoConectarWiFi()
   lcd.setCursor(0, 0);
   lcd.print("WiFi Conectado");
 
-  //? Apos conectar o WiFi, sincroniza o horario via NTP
+ 
   configTzTime(FUSO_HORARIO, SERVIDOR_NTP_1, SERVIDOR_NTP_2);
 }
 
@@ -380,7 +375,7 @@ void aoReceberMensagemMQTT(const char *topico, const String &mensagem)
     tratarJsonComando(mensagem);
 }
 
-time_t tempoAgora_posix() // pega o tempo atual do posix (timestamp)
+time_t tempoAgora_posix() 
 {
   time_t agora = time(nullptr);
 
@@ -416,22 +411,20 @@ void iniciarConexao()
 
 void tratarJsonComando(const String &mensagem)
 {
-  JsonDocument doc; //? ArduinoJson v7. Na v6 troque por StaticJsonDocument<256> doc;
+  JsonDocument doc; 
   DeserializationError erro = deserializeJson(doc, mensagem);
 
   if (erro)
   {
     Serial.printf("Erro ao interpretar o JSON: %s\n\r", erro.c_str());
-    return; //? nada foi executado, entao nao ha o que confirmar/registrar
+    return; 
   }
 
-  //? id_arCondicionado do comando e so identificacao: NAO filtra, so registra no Serial
   const char *id = doc["id_arCondicionado"] | "";
   Serial.printf("Comando recebido (id_arCondicionado: '%s')\n\r", id);
 
-  int executados = 0; //? quantos comandos realmente geraram IR
+  int executados = 0;
 
-  //? Power. Campo ausente = nenhuma acao. "ligado" tem prioridade sobre "alternar"
   if (doc["ligado"].is<bool>())
   {
     if (DefinirPower(doc["ligado"].as<bool>()))
@@ -443,7 +436,6 @@ void tratarJsonComando(const String &mensagem)
       executados++;
   }
 
-  //? Temperatura (ignora se o ar estiver desligado ou no limite)
   if (doc["aumentar"] | false)
   {
     if (AumentarTemperatura())
@@ -456,16 +448,12 @@ void tratarJsonComando(const String &mensagem)
       executados++;
   }
 
-  //? So confirma/registra quando algo realmente aconteceu no ar
   if (executados == 0)
   {
     Serial.println("Nenhum comando executado: sem confirmacao");
     return;
   }
 
-  //? JSON de confirmacao = o item que vai para o DynamoDB.
-  //? O ts NAO vai aqui: a regra do IoT Core adiciona com timestamp() (hora da AWS, em ms),
-  //? entao o ESP2 nao depende do NTP para registrar.
   JsonDocument resp;
   resp["id_arCondicionado"] = ID_AR;
   resp["temperatura"] = ultimaTemperaturaSalva; //? numero
