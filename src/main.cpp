@@ -26,13 +26,14 @@ String requestClimaAPI(String codigo);
 bool atualizarClimaExterno();
 void mostrarTemperaturaExterna();
 void limparLinha(int linha);
+void atualizarLinhaTemperaturas();
 
 //! ======================================================= PORTAL =======================================================
-#define NOME_PORTAL "Portal_Bowser"        //? Nome da rede para configurar o WiFi
-#define SENHA_PORTAL nullptr               //? Ponteiro vazio -> Sem senha
-ConfigWiFi minhaRede = ConfigWiFi{ "SENAI EDUCACIONAL", { "info@134" } }; //? configuração do wifi pra uso do beginAWS
-const uint8_t QNT_FALHAS_ABRIR_PORTAL = 3; //? Quantidade de tentativas de conexao para abrir o portal automaticamente
-const uint32_t TEMPO_PORTAL_SEG = 120;     //? Quantidade de tempo que o portal fica aberto
+#define NOME_PORTAL "Portal_Bowser"                                   //? Nome da rede para configurar o WiFi
+#define SENHA_PORTAL nullptr                                          //? Ponteiro vazio -> Sem senha
+ConfigWiFi minhaRede = ConfigWiFi{"SENAI EDUCACIONAL", {"info@134"}}; //? configuração do wifi pra uso do beginAWS
+const uint8_t QNT_FALHAS_ABRIR_PORTAL = 3;                            //? Quantidade de tentativas de conexao para abrir o portal automaticamente
+const uint32_t TEMPO_PORTAL_SEG = 120;                                //? Quantidade de tempo que o portal fica aberto
 
 //! ===================================================== BROKER MQTT =====================================================
 #define BROKER "a2iryx2sibomfx-ats.iot.us-east-1.amazonaws.com" // DOMAIN
@@ -58,12 +59,12 @@ const time_t TS_MINIMO = 1767225600LL; //? 1.767.225.600 -> 01/01/2026 00:00
 //! ================================================ TOPICO GLOBAIS ======================================================
 //? A biblioteca so guarda o endereco
 const char *TOPICO_PUB[] = {
-  BASE_TOPICO "/telemetria", //? indice 0 -> envia os dados
-  BASE_TOPICO "/resposta"    //? indice 1 -> confirma o comando
+    BASE_TOPICO "/telemetria", //? indice 0 -> envia os dados
+    BASE_TOPICO "/resposta"    //? indice 1 -> confirma o comando
 };
 
 const char *TOPICO_SUB[] = {
-  BASE_TOPICO "/comando" //? indice 0 -> recebe o comando
+    BASE_TOPICO "/comando" //? indice 0 -> recebe o comando
 };
 
 //? Informa a biblioteca sobre onde estao os topicos e suas quantidades
@@ -87,13 +88,15 @@ const int pinLedVerde = 6;
 //! ====================================================== ESTADO GLOBAL ==================================================
 bool estadoLedVerde = LOW;
 bool estadoLedVermelho = LOW;
-bool wifiConectado = false;       //? true enquanto o WiFi esta conectado (atualizado pelos callbacks)
+bool wifiConectado = false; //? true enquanto o WiFi esta conectado (atualizado pelos callbacks)
 
-bool estadoPower = false;         //? true = ar ligado, false = ar desligado
-int ultimaTemperaturaSalva = 23;  //? so o valor padrao; o valor real e lido da flash no setup()
+bool estadoPower = false;        //? true = ar ligado, false = ar desligado
+int ultimaTemperaturaSalva = 23; //? so o valor padrao; o valor real e lido da flash no setup()
 
-int temperaturaExterna = 0; //? PARA O LCD
+int temperaturaExterna = 0;            //? PARA O LCD
 bool temperaturaExternaValida = false; //? PARA O LCD
+
+float temperaturaSala = 0; //? grava a temp atual da sala com o sensor
 
 //! ====================================================== CONFIG OBJETO(S) AR ====================================================
 IRFujitsuAC ar(pinLedInfra);
@@ -134,6 +137,7 @@ void setup()
   lcd.setCursor(0, 0);
   lcd.print("Conectando WiFi");
   mostrarTemperaturaExterna(); //? com a funcao aqui é possivel mostrar no lcd Externa: --
+  atualizarLinhaTemperaturas(); //? do ar e do sensor
 
   botaoAumentar.iniciar();
   botaoDiminuir.iniciar();
@@ -193,24 +197,41 @@ void loop()
     else
     {
       Serial.printf("Temperatura: %.1f °C | Umidade: %.1f %%\n\r", dataTempUmid.temperature, dataTempUmid.humidity);
+
+      if (dataTempUmid.temperature != temperaturaSala) //? fica verificando se a temp do sensor mudou
+      {
+        temperaturaSala = dataTempUmid.temperature;
+        atualizarLinhaTemperaturas();
+      }
     }
   }
 
-static unsigned long ultimaAtualizacaoClima = 0;
-static bool primeiraConsulta = true;
-const unsigned long intervaloClima = 10UL * 60UL * 1000UL; //? 10 minutos
+  static unsigned long ultimaAtualizacaoClima = 0;
+  static bool primeiraConsulta = true;
+  const unsigned long intervaloClima = 10UL * 60UL * 1000UL; //? 10 minutos
 
-if (wifiConectado && (primeiraConsulta || millis() - ultimaAtualizacaoClima >= intervaloClima))
+  if (wifiConectado && (primeiraConsulta || millis() - ultimaAtualizacaoClima >= intervaloClima))
+  {
+    primeiraConsulta = false;
+    ultimaAtualizacaoClima = millis();
+
+    if (atualizarClimaExterno())
+      mostrarTemperaturaExterna();
+  }
+}
+
+void atualizarLinhaTemperaturas()
 {
-  primeiraConsulta = false;
-  ultimaAtualizacaoClima = millis();
-
-  if (atualizarClimaExterno())
-    mostrarTemperaturaExterna();
+  limparLinha(2);      // apaga o que estava escrito na linha 2
+  lcd.setCursor(0, 2); // vai para o começo da linha 2
+  lcd.print("Ar:");
+  lcd.print(ultimaTemperaturaSalva); // temperatura do ar, ex: 23
+  lcd.print("C Sala:");
+  lcd.print(temperaturaSala, 1); // temperatura do sensor, com 1 casa decimal, ex: 25.3
+  lcd.print("C");
 }
-}
 
-void limparLinha(int linha)//? Função simples que limpa a linha do LCD.
+void limparLinha(int linha) //? Função simples que limpa a linha do LCD.
 {
   lcd.setCursor(0, linha);
   lcd.print("                    ");
@@ -263,7 +284,7 @@ bool DefinirPower(bool novoEstado)
   estadoPower = novoEstado; //? 1º: atualiza. A partir daqui, estadoPower é o estado NOVO
 
   ar.setTemp(ultimaTemperaturaSalva); //? 2º: temperatura ANTES do on/off (setTemp mexe no comando interno)
-  estadoPower ? ar.on() : ar.off() ;   //? 3º: comando do estado novo
+  estadoPower ? ar.on() : ar.off();   //? 3º: comando do estado novo
   ar.send();                          //? 4º: envia o IR
 
   preferences.putBool("power", estadoPower); //? 5º: salva uma vez so, o estado novo
@@ -302,6 +323,7 @@ bool AjustarTemperatura(int passo)
   ar.send();
 
   ultimaTemperaturaSalva = novaTemperatura;
+  atualizarLinhaTemperaturas();
   preferences.putInt("ultimaTemperatura", novaTemperatura);
   Serial.printf("Temperatura enviada: %d\n", novaTemperatura);
   return true;
@@ -358,7 +380,7 @@ void aoReceberMensagemMQTT(const char *topico, const String &mensagem)
     tratarJsonComando(mensagem);
 }
 
-time_t tempoAgora_posix() //pega o tempo atual do posix (timestamp)
+time_t tempoAgora_posix() // pega o tempo atual do posix (timestamp)
 {
   time_t agora = time(nullptr);
 
@@ -457,22 +479,22 @@ void tratarJsonComando(const String &mensagem)
 
 String requestClimaAPI(String codigo)
 {
-    HTTPClient http;
-    http.begin(enderecoAPI + codigo);
-    http.setTimeout(5000);
+  HTTPClient http;
+  http.begin(enderecoAPI + codigo);
+  http.setTimeout(5000);
 
-    int codigoHTTP = http.GET(); //*com http.GET(), vem o codigo HTTP da pagina
-    String respostaPadrao;
+  int codigoHTTP = http.GET(); //*com http.GET(), vem o codigo HTTP da pagina
+  String respostaPadrao;
 
-    if (codigoHTTP == 200) //* se retornar tudo certo
-    {
-        respostaPadrao = http.getString(); //*aqui eu pego o texto da pagina completo
-    }
-    else //* deu algum tipo de erro
-    {
-        Serial.printf("Algum erro ocorreu: %d", codigoHTTP);
-    }
+  if (codigoHTTP == 200) //* se retornar tudo certo
+  {
+    respostaPadrao = http.getString(); //*aqui eu pego o texto da pagina completo
+  }
+  else //* deu algum tipo de erro
+  {
+    Serial.printf("Algum erro ocorreu: %d", codigoHTTP);
+  }
 
-    http.end();
-    return respostaPadrao;
+  http.end();
+  return respostaPadrao;
 }
