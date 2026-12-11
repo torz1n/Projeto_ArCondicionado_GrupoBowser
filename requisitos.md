@@ -135,3 +135,65 @@ flowchart TD
     class B,C,E,F,G,H,I,J,K,P,Q,R,T,U,V,W processo;
     class A,X terminal;
 ## 8. Rastreabilidade
+
+### (RF01) Deve ter 3 botões
+
+  #### Ligar/Desligar ar condicionado:
+
+        Existentes: Botao botaoPower(pinoBotaoPower) (GPIO 15), botaoPower.iniciar(), botaoPower.atualizar(), botaoPower.pressionou(), LigarEDesligar(), DefinirPower(bool novoEstado).
+
+  #### Aumentar/diminuir temperatura:
+
+        Existentes: Botao botaoAumentar(pinoBotaoTempUp) (GPIO 16), Botao botaoDiminuir(pinoBotaoTempDown) (GPIO 17), botaoAumentar.iniciar(), botaoDiminuir.iniciar(), botaoAumentar.atualizar(), botaoDiminuir.atualizar(), botaoAumentar.pressionou(), botaoDiminuir.pressionou(), AumentarTemperatura(), DiminuirTemperatura(), AjustarTemperatura(int passo).
+
+  #### Aumentar/diminuir timer:
+
+        Existentes: Botao botaoAumentar(pinoBotaoTempUp) (GPIO 16), Botao botaoDiminuir(pinoBotaoTempDown) (GPIO 17), botaoAumentar.iniciar(), botaoDiminuir.iniciar(), botaoAumentar.atualizar(), botaoDiminuir.atualizar(), botaoAumentar.pressionou(), botaoDiminuir.pressionou().
+
+### (RF02) Acender um LED verde
+
+  #### Quando conectar no WiFi:
+
+        Existentes: aoConectarWiFi() (estadoLedVerde = HIGH; digitalWrite(pinLedVerde, estadoLedVerde);) e o pisca-pisca no loop() enquanto !wifiConectado.
+
+        Nota de hardware: O alerta sobre GPIO 6 a 11 no ESP32 clássico continua válido; confirme a compatibilidade do pino no seu módulo.
+
+### (RF03) Deve mostrar no LCD
+
+    Objetos/funções existentes: LiquidCrystal_I2C lcd(0x27, 20, 4), lcd.init(), lcd.backlight(), lcd.clear(), lcd.setCursor(...), lcd.print(...), limparLinha(int linha).
+
+  #### A temperatura externa:
+
+        Existentes: temperaturaExterna, temperaturaExternaValida, enderecoAPI, requestClimaAPI(String codigo), atualizarClimaExterno(), mostrarTemperaturaExterna() (exibe "Externa: --" no setup() e atualiza na linha 3 a cada 10 minutos no loop() quando wifiConectado é true).
+
+        Detalhe a observar: requestClimaAPI("%t") usa a URL [https://wttr.in/Sao+Caetano+do+Sul?m&lang=pt&format=](https://wttr.in/Sao+Caetano+do+Sul?m&lang=pt&format=) — verifique se a concatenação com "%t" retorna um número inteiro limpo para resposta.toInt() no seu ambiente (por exemplo, strings como "+26°C" ou "26°C" funcionam com toInt(), mas vale testar no Serial).
+
+  #### A temperatura da sala:
+
+        Existentes: temperaturaSala, atualizarLinhaTemperaturas() — atualizada no loop() a cada 2000 ms quando dataTempUmid.temperature != temperaturaSala e exibida na linha 2 (Sala:XX.XC).
+
+  #### A temperatura do ar condicionado:
+
+        Existentes: ultimaTemperaturaSalva, atualizarLinhaTemperaturas() — exibida na linha 2 (Ar:XXC) no setup() e sempre que AjustarTemperatura(int passo) altera a temperatura.
+
+### (RF04) Deve acender um LED vermelho
+
+  #### Quando desconectar do WiFi:
+
+        Existentes: aoDesconectarWiFi() (estadoLedVermelho = HIGH; digitalWrite(pinLedVermelho, estadoLedVermelho);).
+
+### (RF05) Deve ter um sensor (temperatura da sala)
+
+    Existentes: DHTesp dhtSensor, dhtSensor.setup(pinSensorDHT, DHTesp::DHT22) (GPIO 13), dhtSensor.getTempAndHumidity(), dhtSensor.getStatus(), dhtSensor.getStatusString(), temperaturaSala (lidos no loop() a cada 2000 ms).
+
+### (RF06) Deve ter um LED infravermelho (comunicação com o ar condicionado)
+
+    Existentes: IRFujitsuAC ar(pinLedInfra) (GPIO 4), ar.begin(), ar.setModel(ARRAH2E), ar.setMode(kFujitsuAcModeCool), ar.setFanSpeed(kFujitsuAcFanAuto), ar.setTemp(...), ar.on(), ar.off(), ar.send() — usados em setup(), DefinirPower(bool novoEstado) e AjustarTemperatura(int passo).
+
+### (RF07) Deve desligar o ar condicionado após passar um certo tempo desde que está ligado
+
+    Existentes: contadorTimerAC, estadoPower e LigarEDesligar().
+
+### (RF08) Deve ter um timer configurável
+
+    Existentes: modoTimerConfiguravel, contadorTimerAC, estadoPower, botaoAumentar.pressionou() e botaoDiminuir.pressionou(). 
