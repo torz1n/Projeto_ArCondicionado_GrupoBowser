@@ -8,6 +8,7 @@
 #include <IRsend.h>
 #include <Botao.h>
 #include <Preferences.h>
+#include <HTTPClient.h>
 
 void iniciarConexao();
 void aoConectarWiFi();
@@ -21,6 +22,10 @@ bool DiminuirTemperatura();
 bool AjustarTemperatura(int passo);
 bool DefinirPower(bool novoEstado);
 void tratarJsonComando(const String &mensagem);
+String requestClimaAPI(String codigo);
+bool atualizarClimaExterno();
+void mostrarTemperaturaExterna();
+void limparLinha(int linha);
 
 //! ======================================================= PORTAL =======================================================
 #define NOME_PORTAL "Portal_Bowser"        //? Nome da rede para configurar o WiFi
@@ -87,6 +92,9 @@ bool wifiConectado = false;       //? true enquanto o WiFi esta conectado (atual
 bool estadoPower = false;         //? true = ar ligado, false = ar desligado
 int ultimaTemperaturaSalva = 23;  //? so o valor padrao; o valor real e lido da flash no setup()
 
+int temperaturaExterna = 0; //? PARA O LCD
+bool temperaturaExternaValida = false; //? PARA O LCD
+
 //! ====================================================== CONFIG OBJETO(S) AR ====================================================
 IRFujitsuAC ar(pinLedInfra);
 
@@ -103,6 +111,8 @@ LiquidCrystal_I2C lcd(0x27, 20, 4);
 
 //! ======================================================= CONFIG OBJETO DHT22 =================================================
 DHTesp dhtSensor;
+
+const String enderecoAPI = "https://wttr.in/Sao+Caetano+do+Sul?m&lang=pt&format=";
 
 void setup()
 {
@@ -123,6 +133,7 @@ void setup()
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("Conectando WiFi");
+  mostrarTemperaturaExterna(); //? com a funcao aqui é possivel mostrar no lcd Externa: --
 
   botaoAumentar.iniciar();
   botaoDiminuir.iniciar();
@@ -184,6 +195,54 @@ void loop()
       Serial.printf("Temperatura: %.1f °C | Umidade: %.1f %%\n\r", dataTempUmid.temperature, dataTempUmid.humidity);
     }
   }
+
+static unsigned long ultimaAtualizacaoClima = 0;
+static bool primeiraConsulta = true;
+const unsigned long intervaloClima = 10UL * 60UL * 1000UL; //? 10 minutos
+
+if (wifiConectado && (primeiraConsulta || millis() - ultimaAtualizacaoClima >= intervaloClima))
+{
+  primeiraConsulta = false;
+  ultimaAtualizacaoClima = millis();
+
+  if (atualizarClimaExterno())
+    mostrarTemperaturaExterna();
+}
+}
+
+void limparLinha(int linha)//? Função simples que limpa a linha do LCD.
+{
+  lcd.setCursor(0, linha);
+  lcd.print("                    ");
+}
+
+bool atualizarClimaExterno() //? função booleana que verifica se a mensagem foi montada corretamente ou não
+{
+  String resposta = requestClimaAPI("%t");
+  if (resposta.isEmpty())
+    return false; //? falhou: mantem o ultimo valor e NAO inventa 0
+
+  temperaturaExterna = resposta.toInt();
+  temperaturaExternaValida = true;
+  return true;
+}
+
+void mostrarTemperaturaExterna()
+{
+  limparLinha(3);
+  lcd.setCursor(0, 3);
+
+  if (temperaturaExternaValida)
+  {
+    lcd.print("Externa: ");
+    lcd.print(temperaturaExterna);
+    lcd.print((char)223); //? simbolo de grau na maioria dos LCDs HD44780
+    lcd.print("C");
+  }
+  else
+  {
+    lcd.print("Externa: --"); //? ainda nao conseguiu ler
+  }
 }
 
 bool LigarEDesligar()
@@ -201,10 +260,10 @@ bool DefinirPower(bool novoEstado)
     return false;
   }
 
-  estadoPower = novoEstado; //? 1º: atualiza. A partir daqui, estadoPower e o estado NOVO
+  estadoPower = novoEstado; //? 1º: atualiza. A partir daqui, estadoPower é o estado NOVO
 
   ar.setTemp(ultimaTemperaturaSalva); //? 2º: temperatura ANTES do on/off (setTemp mexe no comando interno)
-  estadoPower ? ar.on() : ar.off();   //? 3º: comando do estado novo
+  estadoPower ? ar.on() : ar.off() ;   //? 3º: comando do estado novo
   ar.send();                          //? 4º: envia o IR
 
   preferences.putBool("power", estadoPower); //? 5º: salva uma vez so, o estado novo
@@ -257,7 +316,8 @@ void aoConectarWiFi()
   digitalWrite(pinLedVerde, estadoLedVerde);
   digitalWrite(pinLedVermelho, estadoLedVermelho);
 
-  lcd.clear();
+  limparLinha(0);
+  limparLinha(1);
   lcd.setCursor(0, 0);
   lcd.print("WiFi Conectado");
 
@@ -272,7 +332,8 @@ void aoDesconectarWiFi()
   estadoLedVermelho = HIGH;
   digitalWrite(pinLedVermelho, estadoLedVermelho);
 
-  lcd.clear();
+  limparLinha(0);
+  limparLinha(1);
   lcd.setCursor(0, 0);
   lcd.print("WiFi Desconectado");
   lcd.setCursor(0, 1);
@@ -391,6 +452,27 @@ void tratarJsonComando(const String &mensagem)
   String saida;
   serializeJson(resp, saida);
   Serial.printf("Resposta (handshake): %s\n\r", saida.c_str());
-  //! AJUSTAR: publicar "saida" no topico /resposta (TOPICO_PUB[1]) com o seu metodo da biblioteca
   conectividade.publicar(TOPICO_PUB[1], saida);
+}
+
+String requestClimaAPI(String codigo)
+{
+    HTTPClient http;
+    http.begin(enderecoAPI + codigo);
+    http.setTimeout(5000);
+
+    int codigoHTTP = http.GET(); //*com http.GET(), vem o codigo HTTP da pagina
+    String respostaPadrao;
+
+    if (codigoHTTP == 200) //* se retornar tudo certo
+    {
+        respostaPadrao = http.getString(); //*aqui eu pego o texto da pagina completo
+    }
+    else //* deu algum tipo de erro
+    {
+        Serial.printf("Algum erro ocorreu: %d", codigoHTTP);
+    }
+
+    http.end();
+    return respostaPadrao;
 }
