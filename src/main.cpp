@@ -1,6 +1,5 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
-#include <LiquidCrystal_I2C.h>
 #include <DHTesp.h>
 #include <ConectividadeESP32.h>
 #include <IRremoteESP8266.h>
@@ -8,7 +7,9 @@
 #include <IRsend.h>
 #include <Botao.h>
 #include <Preferences.h>
-#include <HTTPClient.h>
+#include "LcdApi.h"
+#include "secrets.h"
+#include "arCondicionado.h"
 
 void iniciarConexao();
 void aoConectarWiFi();
@@ -16,37 +17,17 @@ void aoDesconectarWiFi();
 void aoConectarMQTT();
 void aoDesconectarMQTT();
 void aoReceberMensagemMQTT(const char *topico, const String &mensagem);
-bool LigarEDesligar();
-bool AumentarTemperatura();
-bool DiminuirTemperatura();
-bool AjustarTemperatura(int passo);
-bool DefinirPower(bool novoEstado);
 void tratarJsonComando(const String &mensagem);
-String requestClimaAPI(String codigo);
-bool atualizarClimaExterno();
-void mostrarTemperaturaExterna();
-void limparLinha(int linha);
-void atualizarLinhaTemperaturas();
 
 //! ======================================================= PORTAL =======================================================
-#define NOME_PORTAL "Portal_Bowser"                                   
-#define SENHA_PORTAL nullptr                                          
-ConfigWiFi minhaRede = ConfigWiFi{"SENAI EDUCACIONAL", {"info@134"}}; 
+
+ConfigWiFi minhaRede = ConfigWiFi{REDE_WIFI, {SENHA_WIFI}}; 
 const uint8_t QNT_FALHAS_ABRIR_PORTAL = 3;                            
 const uint32_t TEMPO_PORTAL_SEG = 120;                                
 
 //! ===================================================== BROKER MQTT =====================================================
-#define BROKER "a2iryx2sibomfx-ats.iot.us-east-1.amazonaws.com" // DOMAIN
-#define PORTA_BROKER 8883
-#define CLIENT_ID "esp32-bowser"
-#define BASE_TOPICO "senai134/bowser"
-#define CERT_CA "/certs/AmazonRootCA1.pem"
-#define CERT_DISPOSITIVO "/certs/certificate.pem.crt"
-#define CERT_CHAVE "/certs/private.pem.key"
-const uint32_t INTERVALO_ENVIO_MS = 5000LU;
 
-//! ===================================================== ID DESTE AR ======================================================
-#define ID_AR "esp_ar_condicionado"
+const uint32_t INTERVALO_ENVIO_MS = 5000LU;
 
 //! ================================================= RELOGIOS ===========================================================
 #define FUSO_HORARIO "<-03>3"
@@ -87,17 +68,6 @@ bool estadoLedVerde = LOW;
 bool estadoLedVermelho = LOW;
 bool wifiConectado = false; 
 
-bool estadoPower = false;        //? true = ar ligado, false = ar desligado
-int ultimaTemperaturaSalva = 23; //? so o valor padrao; o valor real e lido da flash no setup()
-
-int temperaturaExterna = 0;            //? PARA O LCD
-bool temperaturaExternaValida = false; //? PARA O LCD
-
-float temperaturaSala = 0; //? grava a temp atual da sala com o sensor
-
-//! ====================================================== CONFIG OBJETO(S) AR ====================================================
-IRFujitsuAC ar(pinLedInfra);
-
 //! ====================================================== CONFIG OBJETOS BOTÃO ===================================================
 Botao botaoPower(pinoBotaoPower);
 Botao botaoAumentar(pinoBotaoTempUp);
@@ -106,13 +76,9 @@ Botao botaoDiminuir(pinoBotaoTempDown);
 //! ======================================================= CONFIG OBJETO PREFERENCES =============================================
 Preferences preferences;
 
-//! ======================================================= CONFIG OBJETO LCD ===================================================
-LiquidCrystal_I2C lcd(0x27, 20, 4);
 
 //! ======================================================= CONFIG OBJETO DHT22 =================================================
 DHTesp dhtSensor;
-
-const String enderecoAPI = "https://wttr.in/Sao+Caetano+do+Sul?m&lang=pt&format=";
 
 void setup()
 {
@@ -215,113 +181,6 @@ void loop()
     if (atualizarClimaExterno())
       mostrarTemperaturaExterna();
   }
-}
-
-void atualizarLinhaTemperaturas()
-{
-  limparLinha(2);      
-  lcd.setCursor(0, 2); 
-  lcd.print("Ar:");
-  lcd.print(ultimaTemperaturaSalva); 
-  lcd.print("C Sala:");
-  lcd.print(temperaturaSala, 1); 
-  lcd.print("C");
-}
-
-void limparLinha(int linha) //? Função simples que limpa a linha do LCD.
-{
-  lcd.setCursor(0, linha);
-  lcd.print("                    ");
-}
-
-bool atualizarClimaExterno() //? função booleana que verifica se a mensagem foi montada corretamente ou não
-{
-  String resposta = requestClimaAPI("%t");
-  if (resposta.isEmpty())
-    return false; 
-
-  temperaturaExterna = resposta.toInt();
-  temperaturaExternaValida = true;
-  return true;
-}
-
-void mostrarTemperaturaExterna()
-{
-  limparLinha(3);
-  lcd.setCursor(0, 3);
-
-  if (temperaturaExternaValida)
-  {
-    lcd.print("Externa: ");
-    lcd.print(temperaturaExterna);
-    lcd.print((char)223); //? simbolo de grau na maioria dos LCDs HD44780
-    lcd.print("C");
-  }
-  else
-  {
-    lcd.print("Externa: --"); //? ainda nao conseguiu ler
-  }
-}
-
-bool LigarEDesligar()
-{
-  return DefinirPower(!estadoPower); //? alternar = pedir o estado oposto ao atual
-}
-
-bool DefinirPower(bool novoEstado)
-{
-  if (novoEstado == estadoPower)
-  {
-    Serial.printf("Ar ja esta %s: nada a enviar\n", estadoPower ? "ligado" : "desligado");
-    return false;
-  }
-
-  estadoPower = novoEstado; 
-
-  ar.setTemp(ultimaTemperaturaSalva); 
-  estadoPower ? ar.on() : ar.off();   
-  ar.send();                          
-
-  preferences.putBool("power", estadoPower); //? 5º: salva uma vez so, o estado novo
-  Serial.println(estadoPower ? "Enviado: LIGAR" : "Enviado: DESLIGAR");
-  return true;
-}
-
-bool AumentarTemperatura()
-{
-  return AjustarTemperatura(+1);
-}
-
-bool DiminuirTemperatura()
-{
-  return AjustarTemperatura(-1);
-}
-
-//? Retorna true se enviou o IR, false se ignorou (ar desligado ou limite)
-bool AjustarTemperatura(int passo)
-{
-  if (!estadoPower)
-  {
-    Serial.println("Ar desligado: temperatura nao alterada");
-    return false;
-  }
-
-  int novaTemperatura = ultimaTemperaturaSalva + passo;
-
-  if (novaTemperatura < kFujitsuAcMinTemp || novaTemperatura > kFujitsuAcMaxTemp)
-  {
-    Serial.printf("Limite atingido (%d a %d)\n", kFujitsuAcMinTemp, kFujitsuAcMaxTemp);
-    return false;
-  }
-
-  ar.setTemp(novaTemperatura);
-  ar.send();
-
-  ultimaTemperaturaSalva = novaTemperatura;
-  atualizarLinhaTemperaturas();
-  preferences.putInt("ultimaTemperatura", novaTemperatura);
-  Serial.printf("Temperatura enviada: %d\n", novaTemperatura);
-  return true;
 }
 
 void aoConectarWiFi()
@@ -454,35 +313,13 @@ void tratarJsonComando(const String &mensagem)
     return;
   }
 
-  JsonDocument resp;
-  resp["id_arCondicionado"] = ID_AR;
-  resp["temperatura"] = ultimaTemperaturaSalva; //? numero
-  resp["ligado"] = estadoPower;
+  JsonDocument doc2;
+  doc2["id_arCondicionado"] = ID_AR;
+  doc2["temperatura"] = ultimaTemperaturaSalva; //? numero
+  doc2["ligado"] = estadoPower;
 
   String saida;
-  serializeJson(resp, saida);
-  Serial.printf("Resposta (handshake): %s\n\r", saida.c_str());
+  serializeJson(doc2, saida);
+  Serial.printf("resposta (handshake): %s\n\r", saida.c_str());
   conectividade.publicar(TOPICO_PUB[1], saida);
-}
-
-String requestClimaAPI(String codigo)
-{
-  HTTPClient http;
-  http.begin(enderecoAPI + codigo);
-  http.setTimeout(5000);
-
-  int codigoHTTP = http.GET(); //*com http.GET(), vem o codigo HTTP da pagina
-  String respostaPadrao;
-
-  if (codigoHTTP == 200) //* se retornar tudo certo
-  {
-    respostaPadrao = http.getString(); //*aqui eu pego o texto da pagina completo
-  }
-  else //* deu algum tipo de erro
-  {
-    Serial.printf("Algum erro ocorreu: %d", codigoHTTP);
-  }
-
-  http.end();
-  return respostaPadrao;
 }
