@@ -1,7 +1,5 @@
-#include <LiquidCrystal_I2C.h>
 #include <Arduino.h>
 #include "LcdApi.h"
-#include <HTTPClient.h>
 
 //! =================== LCD =====================
 LiquidCrystal_I2C lcd = LiquidCrystal_I2C(0x27, 20, 4);

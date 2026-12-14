@@ -1,21 +1,51 @@
 #ifndef SECRETS_H
 #define SECRETS_H
 
-#define BROKER "a2iryx2sibomfx-ats.iot.us-east-1.amazonaws.com"
-#define PORTA_BROKER 8883
-#define CLIENT_ID "esp32-bowser"
+#include <Arduino.h>
+#include <ConectividadeESP32.h>
 
-#define NOME_PORTAL "Portal_Bowser"                                   
-#define SENHA_PORTAL nullptr  
+extern const char* BROKER;
+extern const int PORTA_BROKER; 
+extern const char* CLIENT_ID;
 
-#define REDE_WIFI "SENAI EDUCACIONAL"
-#define SENHA_WIFI "info@134"
+extern const uint32_t INTERVALO_ENVIO_MS;
 
-#define ID_AR "id_arCondicionado"
+extern const char* NOME_PORTAL;                                   
+extern const char* SENHA_PORTAL;  
+
+extern const char* REDE_WIFI;
+extern const char* SENHA_WIFI;
+
+extern const char* ID_AR;
+
+extern const char* CERT_CA;
+extern const char* CERT_DISPOSITIVO;
+extern const char* CERT_CHAVE;
 
 #define BASE_TOPICO "senai134/bowser"
-#define CERT_CA "/certs/AmazonRootCA1.pem"
-#define CERT_DISPOSITIVO "/certs/certificate.pem.crt"
-#define CERT_CHAVE "/certs/private.pem.key"
+
+extern const char *TOPICO_PUB[];
+
+extern const char *TOPICO_SUB[];
+
+extern ConfigTopicos topicos;
+
+extern ConfigWiFi minhaRede; 
+
+extern const uint8_t QNT_FALHAS_ABRIR_PORTAL;                            
+extern const uint32_t TEMPO_PORTAL_SEG;   
+
+extern const int PINO_BOOT;
+extern const uint32_t TEMPO_BOTAO_ABRIR_PORTAL_MS;
+
+extern const int pinoBotaoPower;
+extern const int pinoBotaoTempUp;
+extern const int pinoBotaoTempDown;
+
+extern const int pinLedInfra;
+extern const int pinSensorDHT;
+
+extern const int pinLedVermelho;
+extern const int pinLedVerde;
 
 #endif

@@ -2,16 +2,18 @@
 #define LCD_H
 
 #include <Arduino.h>
+#include <LiquidCrystal_I2C.h>
+#include <HTTPClient.h>
 
 extern LiquidCrystal_I2C lcd;
 
-extern const String enderecoAPI = "https://wttr.in/Sao+Caetano+do+Sul?m&lang=pt&format=";
+extern const String enderecoAPI;
 
-extern int temperaturaExterna = 0;            //? PARA O LCD
-extern bool temperaturaExternaValida = false; //? PARA O LCD
+extern int temperaturaExterna;
+extern bool temperaturaExternaValida;
 
-extern float temperaturaSala = 0;
-extern int ultimaTemperaturaSalva = 23; //? so o valor padrao; o valor real e lido da flash no setup()
+extern float temperaturaSala;
+extern int ultimaTemperaturaSalva;
 
 void mostrarTemperaturaExterna();
 void limparLinha(int linha);

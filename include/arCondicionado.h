@@ -1,6 +1,11 @@
 #ifndef ARCONDICIONADO_H
 #define ARCONDICIONADO_H
 
+#include "IRremoteESP8266.h"
+#include <ir_Fujitsu.h>
+#include <IRsend.h>
+#include <Preferences.h>
+
 extern bool estadoPower;
 extern const int pinLedInfra;
 

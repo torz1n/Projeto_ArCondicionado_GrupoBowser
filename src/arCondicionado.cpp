@@ -1,17 +1,16 @@
 #include <Arduino.h>
 #include "Preferences.h"
 #include "arCondicionado.h"
-#include "IRremoteESP8266.h"
-#include <ir_Fujitsu.h>
-#include <IRsend.h>
 #include "LcdApi.h"
+
+//! ================ PREFS ===============
+Preferences preferences;
 
 //! ================ AR ==================
 
 IRFujitsuAC ar(pinLedInfra);
 
 bool estadoPower = false;
-const int pinLedInfra = 4;
 
 bool LigarEDesligar()
 {
