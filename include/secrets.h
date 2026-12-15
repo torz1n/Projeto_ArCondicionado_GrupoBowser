@@ -48,4 +48,6 @@ extern const int pinSensorDHT;
 extern const int pinLedVermelho;
 extern const int pinLedVerde;
 
+extern const char* certAPI;
+
 #endif

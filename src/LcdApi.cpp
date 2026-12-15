@@ -1,5 +1,7 @@
 #include <Arduino.h>
 #include "LcdApi.h"
+#include <WiFiClientSecure.h>
+#include "secrets.h"
 
 //! =================== LCD =====================
 LiquidCrystal_I2C lcd = LiquidCrystal_I2C(0x27, 20, 4);
@@ -63,8 +65,11 @@ bool atualizarClimaExterno() //? função booleana que verifica se a mensagem fo
 
 String requestClimaAPI(String codigo)
 {
+  WiFiClientSecure clienteWifi;
   HTTPClient http;
-  http.begin(enderecoAPI + codigo);
+  
+  clienteWifi.setCACert(certAPI);
+  http.begin(clienteWifi, (enderecoAPI + codigo));
   http.setTimeout(5000);
 
   int codigoHTTP = http.GET(); //*com http.GET(), vem o codigo HTTP da pagina
